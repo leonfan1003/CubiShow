@@ -1,0 +1,21 @@
+{
+  "name": "syscom-cubi-show",
+  "version": "1.0.0",
+  "description": "AI-driven exhibition pipeline for script generation, Gemini TTS, and stage preview.",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "dev": "node --watch server.js",
+    "check": "node --check server.js",
+    "preflight": "node scripts/preflight.js"
+  },
+  "engines": {
+    "node": ">=20.0.0"
+  },
+  "dependencies": {
+    "@google-cloud/speech": "^6.6.1",
+    "express": "^4.21.2",
+    "opencc-js": "^1.0.5",
+    "socket.io": "^4.8.1"
+  }
+}

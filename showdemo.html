@@ -1,0 +1,195 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>凌群電腦「AI總動員」論壇展演 - 單一影音完美版</title>
+    <style>
+        body { margin: 0; padding: 0; background-color: #0f172a; color: #fff; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; display: flex; height: 100vh; overflow: hidden; position: relative; }
+        
+        .video-layer { position: absolute; top: 0; left: 0; width: 100%; height: 100%; z-index: 1; background-color: #000; }
+        .video-layer video { width: 100%; height: 100%; object-fit: cover; } 
+        
+        .video-overlay { position: absolute; bottom: 0; left: 0; width: 100%; height: 45%; z-index: 2; background: linear-gradient(to bottom, transparent, rgba(15, 23, 42, 0.8) 40%, rgba(15, 23, 42, 1)); pointer-events: none; }
+
+        .chat-layer { position: absolute; bottom: 0; left: 0; width: 100%; height: 40%; z-index: 3; display: flex; flex-direction: column; padding: 20px 10%; box-sizing: border-box; }
+        .chat-header { font-size: 1.6em; font-weight: bold; color: #38bdf8; padding-bottom: 15px; border-bottom: 1px solid rgba(255,255,255,0.2); margin-bottom: 20px; text-shadow: 0 2px 4px rgba(0,0,0,0.5); display: flex; justify-content: space-between; align-items: center;}
+        
+        .status-indicator { font-size: 0.6em; padding: 5px 10px; border-radius: 10px; background: rgba(74, 222, 128, 0.2); border: 1px solid #4ade80; color: #4ade80; }
+        .status-indicator.speaking { background: rgba(239, 68, 68, 0.2); border-color: #ef4444; color: #ef4444; }
+
+        .chat-messages { flex: 1; overflow-y: auto; display: flex; flex-direction: column; gap: 20px; padding-right: 15px; scrollbar-width: none; -ms-overflow-style: none; }
+        .chat-messages::-webkit-scrollbar { display: none; }
+        
+        .message { max-width: 85%; padding: 18px 25px; border-radius: 15px; font-size: 1.4em; line-height: 1.6; opacity: 0; transform: translateY(10px); animation: fadeIn 0.4s forwards; box-shadow: 0 5px 15px rgba(0,0,0,0.3); transition: 0.3s; }
+        @keyframes fadeIn { to { opacity: 1; transform: translateY(0); } }
+        
+        .msg-cubi { background-color: rgba(30, 58, 138, 0.85); border: 1px solid rgba(56, 189, 248, 0.4); color: #e0f2fe; align-self: flex-start; border-bottom-left-radius: 2px; backdrop-filter: blur(10px); }
+        .msg-cubi strong { color: #38bdf8; font-size: 1.1em; letter-spacing: 1px; }
+        
+        .msg-zoey { background-color: rgba(51, 65, 85, 0.85); border: 1px solid rgba(148, 163, 184, 0.4); color: #f8fafc; align-self: flex-end; border-bottom-right-radius: 2px; backdrop-filter: blur(10px); }
+        .msg-zoey strong { color: #cbd5e1; font-size: 1.1em; letter-spacing: 1px; }
+
+        .msg-system { background-color: transparent; color: #94a3b8; text-align: center; font-size: 1.2em; align-self: center; border: 1px dashed #475569; padding: 10px 30px; border-radius: 30px; }
+
+        .speaking-pulse { animation: speakingPulse 1.5s infinite; border-color: #38bdf8; box-shadow: 0 0 15px rgba(56, 189, 248, 0.6); }
+        @keyframes speakingPulse { 0% { box-shadow: 0 0 0 0 rgba(56, 189, 248, 0.4); } 70% { box-shadow: 0 0 0 10px rgba(56, 189, 248, 0); } 100% { box-shadow: 0 0 0 0 rgba(56, 189, 248, 0); } }
+
+        .controls-hint { position: fixed; bottom: 15px; left: 20px; font-size: 0.9em; color: rgba(255,255,255,0.4); z-index: 100; letter-spacing: 1px; }
+    </style>
+</head>
+<body>
+
+    <div class="video-layer">
+        <video id="cubiVideo" src="0318論壇_0311.mp4" playsinline preload="auto" muted></video>
+    </div>
+
+    <div class="video-overlay"></div>
+
+    <div class="chat-layer">
+        <div class="chat-header">
+            <span>🎤 凌羣電腦「AI總動員：打造企業電腦人戰略」</span>
+            <span class="status-indicator" id="statusUI">狀態：待命中</span>
+        </div>
+        <div class="chat-messages" id="chatMessages">
+            <div class="message msg-system">系統待命中。請點擊畫面或按空白鍵開始。</div>
+        </div>
+    </div>
+
+    <div class="controls-hint">熱鍵：空白鍵(下一句) | R鍵(重置)</div>
+
+    <script>
+        const video = document.getElementById('cubiVideo');
+        const chatBox = document.getElementById('chatMessages');
+        const statusUI = document.getElementById('statusUI');
+        
+        // ==========================================
+        // 1. 待機循環片段 (預設播前 3 秒閉嘴的畫面)
+        // ==========================================
+        const idleStart = 0.0;   
+        const idleEnd = 3.0;     
+
+        // ==========================================
+        // 2. 劇本與秒數設定
+        // ⚠️ 請播放 0318論壇_0311.mp4，把每一句話確切的開始/結束秒數填入 vidStart 與 vidEnd
+        // ==========================================
+        const scriptLines = [
+            { speaker: 'ZOEY', text: '各位貴賓、各位先進，大家好！我是今天的論壇主持人ZOEY。', isCubiSpeaking: false },
+            { speaker: 'SYSCOM CUBI', text: '大家好！而我則是Zoey今天的搭檔SYSCOM CUBI。', isCubiSpeaking: true, vidStart: 4.0, vidEnd: 9.0 },
+            { speaker: 'ZOEY', text: '歡迎蒞臨凌羣電腦「AI總動員：打造企業電腦人戰略」論壇。<br>近年來，AI 技術從大型語言模型到生成式 AI，各種 AI 技術不斷出現，也讓企業開始思考一個非常關鍵的問題：AI 要如何真正落地到企業的日常營運之中？ Cubi你有什麼想法嗎？', isCubiSpeaking: false },
+           { speaker: 'SYSCOM CUBI', text: '恩，我認為在這樣的發展下肯定就會演變成像我這樣的「AI Agent」，因為我不只是單一工具，我可以理解任務、執行流程、並與人協作完成工作的智慧系統。<br><br>凌群教導我像我這樣的 AI Agent 稱為「電腦人」。', isCubiSpeaking: true, vidStart: 27.0, vidEnd: 46.5 },
+            { speaker: 'ZOEY', text: '沒錯，所謂電腦人，就是讓 AI 不再只是被動的工具，而是能像一位數位員工一樣，參與企業的工作流程，協助完成各種任務，甚至與真人員工一起協作，提升整體的生產力。', isCubiSpeaking: false },
+            { speaker: 'SYSCOM CUBI', text: '原來如此，所以Zoey，今天的論壇，我們要一起從企業導入的角度出發，探討在電腦人時代來臨之下，企業應該如何準備基礎架構、如何建立 AI 能力，以及未來企業中「真人與電腦人」協作的新工作模式。', isCubiSpeaking: true, vidStart: 102.0, vidEnd: 119.0 },
+            { speaker: 'ZOEY', text: '沒錯，這就是今天我們凌群電腦的論壇重點，Cubi你還有什麼要跟我們分享的嗎？', isCubiSpeaking: false },
+            { speaker: 'SYSCOM CUBI', text: '呵呵，我好像說太多了，Zoey，那接下來就交給您繼續主持啦，我繼續回去工作囉，有事再呼叫我，拜拜。', isCubiSpeaking: true, vidStart: 80.0, vidEnd: 95.0 },
+            { speaker: 'ZOEY', text: '謝謝Cubi，拜拜，接下來，就讓我們正式開始今天的論壇吧。', isCubiSpeaking: false }
+        ];
+
+        let isIdling = true;
+        let currentLineIndex = -1;
+        let isVideoPlayingSegment = false; 
+
+        video.addEventListener('timeupdate', () => {
+            if (isIdling && video.currentTime >= idleEnd) {
+                video.currentTime = idleStart;
+            }
+        });
+
+        function setIdleState() {
+            isIdling = true;
+            video.currentTime = idleStart;
+            video.play().catch(e => console.log(e));
+            statusUI.innerText = '狀態：待命中 (靜音傾聽)';
+            statusUI.className = 'status-indicator';
+        }
+
+        if (video.readyState >= 1) setIdleState();
+        else video.addEventListener('loadedmetadata', setIdleState);
+
+        function scrollToBottom() {
+            setTimeout(() => { chatBox.scrollTo({ top: chatBox.scrollHeight, behavior: 'smooth' }); }, 50);
+        }
+
+        function playCubiSegment(startTime, endTime, messageDiv) {
+            return new Promise((resolve) => {
+                isIdling = false; 
+                isVideoPlayingSegment = true;
+                
+                statusUI.innerText = '狀態：說話中 (播放影片原聲)';
+                statusUI.className = 'status-indicator speaking';
+                messageDiv.classList.add('speaking-pulse'); 
+                
+                video.currentTime = startTime;
+                video.play();
+
+                const checkVideoTime = () => {
+                    if (!isIdling && video.currentTime >= endTime) {
+                        video.removeEventListener('timeupdate', checkVideoTime);
+                        messageDiv.classList.remove('speaking-pulse');
+                        isVideoPlayingSegment = false;
+                        video.muted = true; // 播完立刻靜音
+                        setIdleState();     // 切回待機
+                        resolve();
+                    }
+                };
+                video.addEventListener('timeupdate', checkVideoTime);
+            });
+        }
+
+        async function nextStep() {
+            if (isVideoPlayingSegment) return;
+
+            currentLineIndex++;
+            if (currentLineIndex >= scriptLines.length) return;
+            if (currentLineIndex === 0) chatBox.innerHTML = '';
+
+            const lineData = scriptLines[currentLineIndex];
+            
+            const msgDiv = document.createElement('div');
+            msgDiv.className = `message ${lineData.speaker === 'SYSCOM CUBI' ? 'msg-cubi' : 'msg-zoey'}`;
+            msgDiv.innerHTML = `<strong>${lineData.speaker}</strong><br>${lineData.text}`;
+            chatBox.appendChild(msgDiv);
+            scrollToBottom();
+
+            if (lineData.isCubiSpeaking) {
+                // 解除靜音，準備播放影片中的聲音
+                video.muted = false;
+                await playCubiSegment(lineData.vidStart, lineData.vidEnd, msgDiv);
+            } else {
+                // ZOEY 講話時強制靜音待機
+                video.muted = true;
+                setIdleState(); 
+            }
+        }
+
+        document.body.addEventListener('click', () => { if(video.muted && currentLineIndex < 0) video.muted = false; }, { once: true });
+        document.body.addEventListener('keydown', () => { if(video.muted && currentLineIndex < 0) video.muted = false; }, { once: true });
+
+        document.body.addEventListener('click', () => { nextStep(); });
+        document.body.addEventListener('keydown', (e) => {
+            if (e.code === 'Space') { e.preventDefault(); nextStep(); }
+            if (e.code === 'KeyR') location.reload();
+        });
+
+        function resetToStandby() {
+            if (currentLineIndex === -1) return;
+            currentLineIndex = -1;
+            isVideoPlayingSegment = false;
+            
+            const messages = document.querySelectorAll('.chat-messages .message');
+            messages.forEach((el, index) => { if (index > 0) el.remove(); });
+            
+            video.muted = true;
+            setIdleState();
+        }
+
+        document.addEventListener("visibilitychange", () => {
+            if (document.visibilityState === 'hidden') resetToStandby();
+        });
+        window.addEventListener("blur", () => {
+            resetToStandby();
+        });
+
+    </script>
+</body>
+</html>

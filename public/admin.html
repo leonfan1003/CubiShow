@@ -1,0 +1,1017 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Cubi 展演控制台</title>
+  <style>
+    :root {
+      --bg: #07111f;
+      --panel: rgba(10, 24, 41, 0.88);
+      --panel-border: rgba(119, 158, 203, 0.24);
+      --accent: #63d4ff;
+      --accent-2: #ffd166;
+      --ok: #76e39c;
+      --muted: #98a9c0;
+      --text: #eff7ff;
+      --danger: #ff7f7f;
+    }
+
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      color: var(--text);
+      font-family: "Noto Sans TC", "PingFang TC", sans-serif;
+      background:
+        radial-gradient(circle at top left, rgba(99, 212, 255, 0.16), transparent 28%),
+        radial-gradient(circle at top right, rgba(255, 209, 102, 0.12), transparent 24%),
+        linear-gradient(135deg, #02060c, #091528 48%, #081b25);
+    }
+
+    .shell { width: min(1180px, calc(100% - 40px)); margin: 32px auto; }
+    .hero { display: grid; grid-template-columns: 1.4fr 0.8fr; gap: 20px; margin-bottom: 22px; }
+    .hero-card, .step, .board {
+      background: var(--panel);
+      border: 1px solid var(--panel-border);
+      border-radius: 24px;
+      backdrop-filter: blur(18px);
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.28);
+    }
+    .hero-card, .step, .board { padding: 22px 24px; }
+    h1 { margin: 0 0 10px; font-size: clamp(30px, 4vw, 48px); line-height: 1.05; }
+    .sub, p { color: var(--muted); line-height: 1.7; }
+    .summary { display: grid; gap: 16px; }
+    .summary strong, .meta strong { display: block; font-size: 14px; color: var(--muted); margin-bottom: 6px; }
+    .summary span, .meta span { font-size: 26px; font-weight: 700; }
+    .grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 20px; }
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      padding: 6px 12px;
+      border-radius: 999px;
+      background: rgba(99, 212, 255, 0.12);
+      color: var(--accent);
+      font-size: 13px;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      margin-bottom: 14px;
+    }
+    input, button { font: inherit; }
+    input {
+      width: 100%;
+      padding: 15px 16px;
+      border-radius: 16px;
+      border: 1px solid rgba(152, 169, 192, 0.24);
+      background: rgba(4, 12, 20, 0.72);
+      color: var(--text);
+      outline: none;
+    }
+    button {
+      width: 100%;
+      border: 0;
+      border-radius: 16px;
+      padding: 14px 16px;
+      margin-top: 12px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    button:disabled { cursor: not-allowed; opacity: 0.45; }
+    .primary { background: linear-gradient(135deg, #63d4ff, #5ea6ff); color: #04101a; }
+    .secondary { background: linear-gradient(135deg, #ffd166, #f9a826); color: #281503; }
+    .success { background: linear-gradient(135deg, #76e39c, #46cf88); color: #052214; }
+    .status { min-height: 22px; margin-top: 10px; font-size: 14px; color: var(--accent); }
+    .status.error { color: var(--danger); }
+    .panel { margin-top: 22px; display: grid; grid-template-columns: 1.3fr 0.7fr; gap: 20px; }
+    .script-list, .timeline-list { display: grid; gap: 14px; margin-top: 14px; }
+    .line-item, .timeline-item, .meta .box {
+      padding: 16px;
+      border-radius: 18px;
+      border: 1px solid rgba(152, 169, 192, 0.14);
+      background: rgba(5, 13, 24, 0.72);
+    }
+    .line-head, .timeline-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 8px;
+      font-size: 14px;
+      color: var(--muted);
+    }
+    .pill {
+      padding: 5px 10px;
+      border-radius: 999px;
+      background: rgba(99, 212, 255, 0.12);
+      color: var(--accent);
+      font-size: 12px;
+    }
+    .pill.warn {
+      background: rgba(255, 209, 102, 0.18);
+      color: #ffd166;
+    }
+    .pill.danger {
+      background: rgba(255, 127, 127, 0.18);
+      color: #ff9f9f;
+    }
+    .timeline-meta {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+      margin-top: 10px;
+      color: var(--muted);
+      font-size: 13px;
+    }
+    .timeline-stats {
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    .mini-btn {
+      width: auto;
+      margin-top: 0;
+      padding: 9px 12px;
+      border-radius: 12px;
+      background: rgba(99, 212, 255, 0.12);
+      color: var(--accent);
+      border: 1px solid rgba(99, 212, 255, 0.2);
+      font-size: 13px;
+      font-weight: 700;
+    }
+    .mini-btn.playing {
+      background: rgba(118, 227, 156, 0.15);
+      color: var(--ok);
+      border-color: rgba(118, 227, 156, 0.28);
+    }
+    .empty {
+      border: 1px dashed rgba(152, 169, 192, 0.2);
+      border-radius: 18px;
+      padding: 24px;
+      text-align: center;
+      color: var(--muted);
+      margin-top: 14px;
+    }
+    .meta { display: grid; gap: 10px; }
+    .editor-actions {
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+      margin-top: 12px;
+    }
+    .ghost {
+      width: auto;
+      background: rgba(255, 255, 255, 0.08);
+      color: var(--text);
+      border: 1px solid rgba(152, 169, 192, 0.18);
+    }
+    .line-editor {
+      display: grid;
+      gap: 10px;
+    }
+    .line-editor textarea,
+    .line-editor select,
+    .line-editor input {
+      width: 100%;
+      padding: 12px 14px;
+      border-radius: 12px;
+      border: 1px solid rgba(152, 169, 192, 0.24);
+      background: rgba(4, 12, 20, 0.72);
+      color: var(--text);
+      font: inherit;
+    }
+    .line-editor textarea {
+      min-height: 96px;
+      resize: vertical;
+    }
+    .editor-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 10px;
+    }
+    .time-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 10px;
+      margin-top: 10px;
+    }
+    .config-grid {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 12px;
+      margin-top: 12px;
+    }
+    .config-box {
+      padding: 14px;
+      border-radius: 18px;
+      border: 1px solid rgba(152, 169, 192, 0.14);
+      background: rgba(5, 13, 24, 0.72);
+    }
+    .config-box h3 {
+      margin: 0 0 10px;
+      font-size: 16px;
+    }
+    .config-box label {
+      display: block;
+      margin-top: 10px;
+      color: var(--muted);
+      font-size: 13px;
+    }
+    .config-box input,
+    .config-box select {
+      width: 100%;
+      margin-top: 6px;
+      padding: 12px 14px;
+      border-radius: 12px;
+      border: 1px solid rgba(152, 169, 192, 0.24);
+      background: rgba(4, 12, 20, 0.72);
+      color: var(--text);
+      font: inherit;
+    }
+    .config-hint {
+      margin-top: 10px;
+      color: var(--muted);
+      font-size: 13px;
+      line-height: 1.6;
+    }
+    .debug-box {
+      margin-top: 14px;
+      padding: 14px;
+      border-radius: 18px;
+      border: 1px solid rgba(152, 169, 192, 0.14);
+      background: rgba(5, 13, 24, 0.72);
+      color: var(--muted);
+      font-size: 13px;
+      line-height: 1.7;
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+    .video-preview {
+      margin-top: 14px;
+      padding: 14px;
+      border-radius: 18px;
+      border: 1px solid rgba(152, 169, 192, 0.14);
+      background: rgba(5, 13, 24, 0.72);
+    }
+    .video-preview video {
+      width: 100%;
+      max-height: 360px;
+      border-radius: 14px;
+      background: #000;
+    }
+    .preview-meta {
+      display: flex;
+      justify-content: space-between;
+      gap: 12px;
+      margin-top: 10px;
+      color: var(--muted);
+      font-size: 13px;
+    }
+
+    @media (max-width: 980px) {
+      .hero, .grid, .panel, .config-grid, .editor-grid, .time-grid { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <div class="shell">
+    <section class="hero">
+      <div class="hero-card">
+        <div class="badge">Syscom Cubi Show</div>
+        <h1>主題進來後，系統會替 Cubi 生成單人介紹與單人口播</h1>
+        <p class="sub">
+          這個控制台會先讓 Gemini 生成一段由 Syscom Cubi 單獨完成的介紹或回答腳本，
+          再替 Cubi 產生語音、時間軸與展演成果。整體流程不再包含主持人接話節點。
+        </p>
+      </div>
+      <div class="hero-card summary">
+        <div>
+          <strong>API 狀態</strong>
+          <span id="healthLabel">檢查中...</span>
+        </div>
+        <div>
+          <strong>目前腳本句數</strong>
+          <span id="lineCount">0</span>
+        </div>
+        <div>
+          <strong>預估展演總長</strong>
+          <span id="durationLabel">0.0 秒（僅 Cubi）</span>
+        </div>
+      </div>
+    </section>
+
+    <section class="grid">
+      <div class="step">
+        <div class="badge">Step 1</div>
+        <h2>主題生成講稿</h2>
+        <p>輸入想讓 Cubi 介紹或回答的主題，系統會由 Gemini 回傳一段適合舞台展演的單人口播講稿。</p>
+        <input id="topicInput" type="text" placeholder="例如：企業導入 AI Agent 之後，營運模式如何改變？">
+        <button id="btnScript" class="primary">生成 Cubi 講稿</button>
+        <div id="scriptStatus" class="status"></div>
+      </div>
+
+      <div class="step">
+        <div class="badge">Step 2</div>
+        <h2>產製 Cubi 語音</h2>
+        <p>系統會替 Cubi 產生主音檔，並依語音結果切出每一句的展演時間區段。</p>
+        <button id="btnAudio" class="secondary" disabled>產製 Cubi 主音檔並對齊</button>
+        <div id="audioStatus" class="status"></div>
+      </div>
+
+      <div class="step">
+        <div class="badge">Step 3</div>
+        <h2>分析時間軸並發布</h2>
+        <p>把 Cubi 音檔時長換算成單人展演段落，並同步到前台自動播放。</p>
+        <button id="btnBuild" class="success" disabled>建立展演成果並發布</button>
+        <div id="buildStatus" class="status"></div>
+      </div>
+    </section>
+
+    <section class="panel">
+      <div class="board">
+        <h2>腳本與音檔預覽</h2>
+        <p id="scriptTitle">尚未生成內容。</p>
+        <p id="scriptEditHint">AI 生成後可直接在這裡修改 Cubi 的展示稿與口播稿，確認後再產製語音。</p>
+        <div class="editor-actions">
+          <button id="btnApplyEdits" class="ghost" disabled>套用目前修改</button>
+          <button id="btnAddLine" class="ghost" disabled>新增一句</button>
+        </div>
+        <div id="scriptList" class="script-list"></div>
+        <div id="scriptEmpty" class="empty">先在 Step 1 輸入主題，這裡會顯示 AI 生成的 Cubi 單人講稿。</div>
+      </div>
+
+      <div class="board">
+        <h2>成果資訊</h2>
+        <p>這裡可以直接微調 Cubi 每句展演秒數，不需要重新產製音檔。</p>
+        <div class="meta">
+          <div class="box">
+            <strong>展演標題</strong>
+            <span id="showTitle">尚未建立</span>
+          </div>
+          <div class="box">
+            <strong>開場氛圍</strong>
+            <div id="openingNote">等待腳本生成。</div>
+          </div>
+          <div class="box">
+            <strong>時間軸段落</strong>
+            <span id="timelineCount">0</span>
+          </div>
+        </div>
+        <div class="editor-actions">
+          <button id="btnApplyTimeline" class="ghost" disabled>套用成果秒數</button>
+        </div>
+        <div id="timelineList" class="timeline-list"></div>
+        <div id="alignmentDebugBox" class="debug-box">STT 辨識全文會顯示在這裡。</div>
+      </div>
+    </section>
+
+    <section class="panel">
+      <div class="board">
+        <h2>Cubi 影片設定</h2>
+        <p>系統現在只保留單一影片切片模式。請直接從 `cubi-master.mp4` 找出待命與講話區段。</p>
+
+        <div class="config-grid">
+          <div class="config-box">
+            <h3>單一影片切片</h3>
+            <label for="singleSrc">主影片路徑</label>
+            <input id="singleSrc" type="text" value="/media/cubi-master.mp4">
+            <label for="idleStart">待命開始秒數</label>
+            <input id="idleStart" type="number" step="0.1" value="47">
+            <label for="idleEnd">待命結束秒數</label>
+            <input id="idleEnd" type="number" step="0.1" value="61">
+            <label for="speakingStart">講話開始秒數</label>
+            <input id="speakingStart" type="number" step="0.1" value="62">
+            <label for="speakingEnd">講話結束秒數</label>
+            <input id="speakingEnd" type="number" step="0.1" value="78">
+          </div>
+        </div>
+        <div class="config-hint">
+          用下方播放器拖到正確時間點，再把秒數填回欄位。
+        </div>
+        <div class="video-preview">
+          <video id="stagePreviewVideo" src="/media/cubi-master.mp4" controls preload="metadata"></video>
+          <div class="preview-meta">
+            <span id="previewCurrentTime">目前時間：0.00s</span>
+            <span id="previewDuration">總長：讀取中</span>
+          </div>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <script src="/socket.io/socket.io.js"></script>
+  <script>
+    const socket = io();
+    const state = { script: null, show: null, previewAudio: null, previewTimer: null, previewLineId: null };
+
+    const topicInput = document.getElementById("topicInput");
+    const btnScript = document.getElementById("btnScript");
+    const btnAudio = document.getElementById("btnAudio");
+    const btnBuild = document.getElementById("btnBuild");
+    const btnApplyEdits = document.getElementById("btnApplyEdits");
+    const btnAddLine = document.getElementById("btnAddLine");
+    const btnApplyTimeline = document.getElementById("btnApplyTimeline");
+    const scriptStatus = document.getElementById("scriptStatus");
+    const audioStatus = document.getElementById("audioStatus");
+    const buildStatus = document.getElementById("buildStatus");
+    const alignmentDebugBox = document.getElementById("alignmentDebugBox");
+    const stagePreviewVideo = document.getElementById("stagePreviewVideo");
+    const previewCurrentTime = document.getElementById("previewCurrentTime");
+    const previewDuration = document.getElementById("previewDuration");
+
+    function setStatus(element, message, isError = false) {
+      element.textContent = message;
+      element.classList.toggle("error", Boolean(isError));
+    }
+
+    function formatSeconds(ms) {
+      return `${(ms / 1000).toFixed(1)} 秒`;
+    }
+
+    function formatRangeSeconds(startMs, endMs) {
+      return `${(startMs / 1000).toFixed(2)}s - ${(endMs / 1000).toFixed(2)}s`;
+    }
+
+    function countDisplayChars(text) {
+      return Array.from(String(text || "").replace(/\s/g, "")).length;
+    }
+
+    function buildWordTimelineText(wordTimeline) {
+      return (wordTimeline || [])
+        .map((item) => `[${formatRangeSeconds(Number(item.startMs || 0), Number(item.endMs || 0))}] ${item.displayWord || ""}`)
+        .join("\n");
+    }
+
+    function buildLineMatchDebug(lineDebug) {
+      if (!lineDebug) {
+        return "";
+      }
+
+      const sections = [
+        `匹配方式：${lineDebug.type || "unknown"}`
+      ];
+
+      if (lineDebug.transcriptSnippet) {
+        sections.push(`正規化匹配片段：${lineDebug.transcriptSnippet}`);
+      }
+
+      if (lineDebug.matchedWordSnippet) {
+        sections.push(`逐詞還原片段：${lineDebug.matchedWordSnippet}`);
+      }
+
+      if (Array.isArray(lineDebug.matchedWordTimeline) && lineDebug.matchedWordTimeline.length > 0) {
+        sections.push(`逐詞時間：\n${buildWordTimelineText(lineDebug.matchedWordTimeline)}`);
+      }
+
+      if (
+        Number.isInteger(lineDebug.startWordIndex) &&
+        Number.isInteger(lineDebug.endWordIndex)
+      ) {
+        sections.push(`詞索引：${lineDebug.startWordIndex} - ${lineDebug.endWordIndex}`);
+      }
+
+      if (lineDebug.repairedWithFallback) {
+        sections.push(`修補狀態：已改用比例補位 (${lineDebug.repairReason || "unknown"})`);
+      }
+
+      if (
+        Number.isFinite(lineDebug.originalStartMs) &&
+        Number.isFinite(lineDebug.originalEndMs)
+      ) {
+        sections.push(
+          `原始 STT 區間：${formatRangeSeconds(Number(lineDebug.originalStartMs), Number(lineDebug.originalEndMs))}`
+        );
+      }
+
+      return sections.join("\n");
+    }
+
+    function stopPreviewAudio() {
+      if (state.previewTimer) {
+        clearInterval(state.previewTimer);
+        state.previewTimer = null;
+      }
+      if (state.previewAudio) {
+        state.previewAudio.pause();
+        state.previewAudio.currentTime = 0;
+        state.previewAudio = null;
+      }
+      state.previewLineId = null;
+      document.querySelectorAll("[data-preview-line]").forEach((button) => {
+        button.classList.remove("playing");
+        button.textContent = "試聽這一句";
+      });
+    }
+
+    async function previewLineAudio(lineId, url, startMs, endMs) {
+      if (!url) return;
+      if (state.previewLineId === lineId) {
+        stopPreviewAudio();
+        return;
+      }
+
+      stopPreviewAudio();
+
+      const audio = new Audio(url);
+      state.previewAudio = audio;
+      state.previewLineId = lineId;
+      const button = document.querySelector(`[data-preview-line="${lineId}"]`);
+      if (button) {
+        button.classList.add("playing");
+        button.textContent = "停止試聽";
+      }
+
+      const stopAtMs = Math.max(startMs + 120, endMs - 10);
+      const startPlayback = async () => {
+        audio.currentTime = startMs / 1000;
+        state.previewTimer = setInterval(() => {
+          if (audio.currentTime * 1000 >= stopAtMs) {
+            stopPreviewAudio();
+          }
+        }, 20);
+        try {
+          await audio.play();
+        } catch (error) {
+          stopPreviewAudio();
+        }
+      };
+
+      if (audio.readyState >= 1) {
+        await startPlayback();
+        return;
+      }
+
+      audio.addEventListener("loadedmetadata", () => {
+        startPlayback();
+      }, { once: true });
+    }
+
+    function normalizeLine(line, index) {
+      const speaker = "Syscom Cubi";
+      return {
+        id: line.id || `line-${index + 1}`,
+        speaker,
+        text: String(line.text || "").trim(),
+        spokenText: String(line.spokenText || line.text || "").trim(),
+        isCubiSpeaking: true,
+        emotion: line.emotion || "confident",
+        visualCue: line.visualCue || "cubi-focus",
+        audioUrl: line.audioUrl || null,
+        audioStartMs: Number(line.audioStartMs || 0),
+        audioEndMs: Number(line.audioEndMs || 0),
+        durationMs: Number(line.durationMs || 0),
+        sampleRate: line.sampleRate || null,
+        playbackMode: line.playbackMode || null
+      };
+    }
+
+    function markScriptAsDirty() {
+      if (!state.script) return;
+      state.script.lines = state.script.lines.map((line, index) => normalizeLine({
+        ...line,
+        id: `line-${index + 1}`,
+        audioUrl: null,
+        audioStartMs: 0,
+        audioEndMs: 0,
+        durationMs: 0,
+        sampleRate: null,
+        playbackMode: null
+      }, index));
+      btnBuild.disabled = true;
+      setStatus(audioStatus, "腳本已修改，請重新產製 Cubi 主音檔。");
+    }
+
+    function createLineEditor(line, index) {
+      const item = document.createElement("div");
+      item.className = "line-item";
+      item.innerHTML = `
+        <div class="line-head">
+          <strong>${index + 1}. ${line.speaker}</strong>
+          <span class="pill">${line.audioUrl ? formatSeconds(line.durationMs) : "未生成音檔"}</span>
+        </div>
+        <div class="line-editor">
+          <div class="editor-grid">
+            <select data-field="emotion">
+              ${["warm","excited","confident","calm","curious"].map((emotion) => `<option value="${emotion}" ${line.emotion === emotion ? "selected" : ""}>${emotion}</option>`).join("")}
+            </select>
+            <select data-field="visualCue">
+              ${["cubi-focus","dual-shot"].map((cue) => `<option value="${cue}" ${line.visualCue === cue ? "selected" : ""}>${cue}</option>`).join("")}
+            </select>
+          </div>
+          <div style="color: var(--muted); font-size: 13px;">展示稿（控制台 / 劇本）</div>
+          <textarea data-field="text" placeholder="輸入這一段希望展示的文字">${line.text}</textarea>
+          <div style="color: var(--muted); font-size: 13px;">口播稿（送 TTS / 前台字幕）</div>
+          <textarea data-field="spokenText" placeholder="輸入 Cubi 真正要講出口的版本">${line.spokenText || line.text}</textarea>
+          <button class="ghost" data-remove-line="${index}">刪除這一句</button>
+        </div>
+      `;
+      return item;
+    }
+
+    function readScriptFromEditors() {
+      const nodes = Array.from(document.querySelectorAll("#scriptList .line-item"));
+      return nodes.map((node, index) => {
+        const original = state.script?.lines?.[index] || {};
+        return normalizeLine({
+          ...original,
+          emotion: node.querySelector('[data-field="emotion"]').value,
+          visualCue: node.querySelector('[data-field="visualCue"]').value,
+          text: node.querySelector('[data-field="text"]').value,
+          spokenText: node.querySelector('[data-field="spokenText"]')?.value || node.querySelector('[data-field="text"]').value
+        }, index);
+      }).filter((line) => line.text);
+    }
+
+    function applyTimelineEditsToScript() {
+      if (!state.script) return;
+      const nodes = Array.from(document.querySelectorAll("#timelineList .timeline-item"));
+      nodes.forEach((node) => {
+        const lineId = node.dataset.lineId;
+        const scriptLine = state.script.lines.find((line) => line.id === lineId);
+        if (!scriptLine || !scriptLine.isCubiSpeaking) {
+          return;
+        }
+
+        const startMs = Number(node.querySelector('[data-field="timelineStartMs"]')?.value || 0);
+        const endMs = Number(node.querySelector('[data-field="timelineEndMs"]')?.value || 0);
+        scriptLine.audioStartMs = startMs;
+        scriptLine.audioEndMs = endMs;
+        scriptLine.durationMs = Math.max(0, endMs - startMs);
+      });
+    }
+
+    function collectStageConfig() {
+      return {
+        singleVideo: {
+          src: document.getElementById("singleSrc").value.trim(),
+          idleStart: Number(document.getElementById("idleStart").value || 47),
+          idleEnd: Number(document.getElementById("idleEnd").value || 61),
+          speakingStart: Number(document.getElementById("speakingStart").value || 62),
+          speakingEnd: Number(document.getElementById("speakingEnd").value || 78)
+        }
+      };
+    }
+
+    function renderScript() {
+      const scriptList = document.getElementById("scriptList");
+      const scriptEmpty = document.getElementById("scriptEmpty");
+      const scriptTitle = document.getElementById("scriptTitle");
+      const openingNote = document.getElementById("openingNote");
+      const lineCount = document.getElementById("lineCount");
+
+      scriptList.innerHTML = "";
+
+      if (!state.script) {
+        scriptEmpty.style.display = "block";
+        scriptTitle.textContent = "尚未生成內容。";
+        openingNote.textContent = "等待腳本生成。";
+        lineCount.textContent = "0";
+        btnApplyEdits.disabled = true;
+        btnAddLine.disabled = true;
+        return;
+      }
+
+      scriptEmpty.style.display = "none";
+      scriptTitle.textContent = `${state.script.title} | 主題：${state.script.topic}`;
+      openingNote.textContent = state.script.openingNote;
+      lineCount.textContent = String(state.script.lines.length);
+      btnApplyEdits.disabled = false;
+      btnAddLine.disabled = false;
+
+      state.script.lines.forEach((line, index) => {
+        scriptList.appendChild(createLineEditor(line, index));
+      });
+    }
+
+    function renderTimeline() {
+      const timelineList = document.getElementById("timelineList");
+      const timelineCount = document.getElementById("timelineCount");
+      const durationLabel = document.getElementById("durationLabel");
+      const showTitle = document.getElementById("showTitle");
+
+      timelineList.innerHTML = "";
+
+      if (!state.show) {
+        timelineCount.textContent = "0";
+        durationLabel.textContent = "0.0 秒（僅 Cubi）";
+        showTitle.textContent = "尚未建立";
+        btnApplyTimeline.disabled = true;
+        alignmentDebugBox.textContent = "尚未建立成果，因此還沒有 STT 辨識全文。";
+        return;
+      }
+
+      showTitle.textContent = state.show.title;
+      timelineCount.textContent = String(state.show.timeline.segments.length);
+      durationLabel.textContent = formatSeconds(state.show.timeline.totalDurationMs) + "（僅 Cubi）";
+      btnApplyTimeline.disabled = false;
+
+      state.show.timeline.segments.forEach((segment, index) => {
+        const item = document.createElement("div");
+        item.className = "timeline-item";
+        item.dataset.lineId = segment.id;
+        const lineDebug = state.show?.script?.lines?.find((line) => line.id === segment.id)?.alignmentDebug || null;
+        const matchType = lineDebug?.type || "";
+        const matchBadge = matchType === "exact"
+          ? `<span class="pill">exact</span>`
+          : matchType === "clause-sequence"
+            ? `<span class="pill warn">clause-sequence</span>`
+            : matchType === "fuzzy"
+              ? `<span class="pill danger">fuzzy</span>`
+              : `<span class="pill warn">unknown</span>`;
+        const timeEditor = `
+          <div class="time-grid">
+            <input data-field="timelineStartMs" type="number" step="50" min="0" value="${Number(segment.audioStartMs || 0)}" placeholder="開始毫秒">
+            <input data-field="timelineEndMs" type="number" step="50" min="0" value="${Number(segment.audioEndMs || 0)}" placeholder="結束毫秒">
+          </div>
+        `;
+        const charCount = countDisplayChars(segment.spokenText || segment.text);
+        const segmentDurationMs = Math.max(0, Number(segment.audioEndMs || 0) - Number(segment.audioStartMs || 0));
+        const audioTools = `
+          <div class="timeline-meta">
+            <div class="timeline-stats">
+              <span>字數：${charCount}</span>
+              <span>切段：${(segmentDurationMs / 1000).toFixed(2)} 秒</span>
+              <span>區間：${formatRangeSeconds(Number(segment.audioStartMs || 0), Number(segment.audioEndMs || 0))}</span>
+            </div>
+            <button
+              type="button"
+              class="mini-btn"
+              data-preview-line="${segment.id}"
+              data-preview-url="${segment.audioUrl || ""}"
+              data-preview-start="${Number(segment.audioStartMs || 0)}"
+              data-preview-end="${Number(segment.audioEndMs || 0)}"
+            >試聽這一句</button>
+          </div>
+        `;
+        const spokenTextBlock = segment.spokenText && segment.spokenText !== segment.text ? `
+          <div class="debug-box" style="margin-top:10px;">口播稿：${segment.spokenText}</div>
+        ` : "";
+        const lineMatchDebug = buildLineMatchDebug(lineDebug);
+        const debugSnippet = lineMatchDebug ? `
+          <div class="debug-box" style="margin-top:10px;">
+            ${lineMatchDebug}
+          </div>
+        ` : "";
+        item.innerHTML = `
+          <div class="timeline-head">
+            <strong>${index + 1}. ${segment.speaker}</strong>
+            <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
+              ${matchBadge}
+              <span class="pill">${(segment.audioStartMs / 1000).toFixed(2)}s - ${(segment.audioEndMs / 1000).toFixed(2)}s</span>
+            </div>
+          </div>
+          <div>${segment.text}</div>
+          ${spokenTextBlock}
+          ${timeEditor}
+          ${audioTools}
+          ${debugSnippet}
+          <div class="line-head" style="margin-top:10px;">
+            <span>${segment.visualState}</span>
+            <span>${segment.visualCue}</span>
+          </div>
+        `;
+        timelineList.appendChild(item);
+      });
+
+      const transcript = state.show.script?.alignmentDebug?.rawTranscript || state.show.script?.alignmentDebug?.transcript;
+      const wordTimeline = state.show.script?.alignmentDebug?.wordTimeline || [];
+      const sttError = state.show.script?.alignmentDebug?.error;
+      const usedSttSegments = Boolean(state.show.script?.alignmentDebug?.usedSttSegments);
+      const generationMode = state.show.script?.alignmentDebug?.generationMode || "master-audio";
+      const transcriptSource = state.show.script?.alignmentDebug?.transcriptSource || "master-audio";
+      const sttReferenceError = state.show.script?.alignmentDebug?.sttReferenceError;
+      if (generationMode === "individual-fallback") {
+        alignmentDebugBox.textContent = `保底模式已啟用：逐句 TTS 重建主音檔。\n這個模式的秒數直接來自每一句實際生成的音檔長度，不再顯示 STT 逐字稿。\n\n原因：${sttError || "原始 master 音檔未完整覆蓋所有台詞。"}`;
+      } else if (transcript) {
+        const sourceLabel = transcriptSource === "individual-fallback-master"
+          ? "保底重建主音檔"
+          : "原始主音檔";
+        const header = usedSttSegments
+          ? `STT 原始逐字稿（本次已採用 STT 切段，模式：${generationMode}，來源：${sourceLabel}）:`
+          : `STT 原始逐字稿（本次未採用 STT 切段，模式：${generationMode}，來源：${sourceLabel}）:\n原因：${sttError || "STT 未完整覆蓋所有台詞"}`;
+        alignmentDebugBox.textContent = `${header}\n${transcript}\n\n逐詞時間戳:\n${buildWordTimelineText(wordTimeline)}`;
+      } else if (sttError) {
+        const extra = sttReferenceError ? `\n保底主音檔逐字稿參考失敗：${sttReferenceError}` : "";
+        alignmentDebugBox.textContent = `STT 對齊失敗，模式：${generationMode}\n${sttError}${extra}`;
+      } else {
+        alignmentDebugBox.textContent = "這次沒有取得 STT 辨識全文。可能是 Speech-to-Text 沒回內容，或目前仍落到靜音切段備援。";
+      }
+    }
+
+    async function loadHealth() {
+      try {
+        const response = await fetch("/api/health");
+        const data = await response.json();
+        document.getElementById("healthLabel").textContent = data.apiKeyConfigured ? "Gemini 劇本 + Gemini TTS 已連線" : "尚未設定 GEMINI_API_KEY";
+      } catch (error) {
+        document.getElementById("healthLabel").textContent = "無法讀取伺服器狀態";
+      }
+    }
+
+    btnScript.addEventListener("click", async () => {
+      const topic = topicInput.value.trim();
+      if (!topic) {
+        setStatus(scriptStatus, "請先輸入主題。", true);
+        return;
+      }
+
+      btnScript.disabled = true;
+      btnAudio.disabled = true;
+      btnBuild.disabled = true;
+      state.show = null;
+      renderTimeline();
+      setStatus(scriptStatus, "Gemini 正在生成劇本...");
+
+      try {
+        const response = await fetch("/api/generate-script", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ topic })
+        });
+        const data = await response.json();
+        if (!response.ok || !data.success) {
+          throw new Error(data.error || "劇本生成失敗。");
+        }
+
+        state.script = { ...data.script, topic };
+        state.script.lines = state.script.lines.map((line, index) => normalizeLine(line, index));
+        renderScript();
+        btnAudio.disabled = false;
+        setStatus(scriptStatus, "Cubi 單人講稿生成完成，下一步可以替 Cubi 產製語音。");
+      } catch (error) {
+        state.script = null;
+        renderScript();
+        setStatus(scriptStatus, error.message, true);
+      } finally {
+        btnScript.disabled = false;
+      }
+    });
+
+    btnAudio.addEventListener("click", async () => {
+      if (!state.script) {
+        setStatus(audioStatus, "請先生成劇本。", true);
+        return;
+      }
+
+      state.script.lines = readScriptFromEditors();
+      markScriptAsDirty();
+      renderScript();
+
+      btnAudio.disabled = true;
+      btnBuild.disabled = true;
+      setStatus(audioStatus, "Gemini TTS 正在產製 Cubi 主音檔並對齊段落，這一步通常會稍久一點...");
+
+      try {
+        const response = await fetch("/api/generate-audio", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ lines: state.script.lines })
+        });
+        const data = await response.json();
+
+        if (!response.ok || !data.success) {
+          if (response.status === 429 && data.retryAfterSeconds) {
+            throw new Error(`${data.error} 建議 ${data.retryAfterSeconds} 秒後再試。`);
+          }
+          throw new Error(data.error || "語音生成失敗。");
+        }
+
+        state.script.lines = data.lines;
+        state.script.lines = state.script.lines.map((line, index) => normalizeLine(line, index));
+        state.script.alignmentDebug = data.alignmentDebug || null;
+        state.show = null;
+        renderTimeline();
+        renderScript();
+        btnBuild.disabled = false;
+        setStatus(audioStatus, "Cubi 主音檔與句級時間區段已完成，現在可以建立展演成果。");
+      } catch (error) {
+        setStatus(audioStatus, error.message, true);
+      } finally {
+        btnAudio.disabled = false;
+      }
+    });
+
+    btnBuild.addEventListener("click", async () => {
+      if (!state.script) {
+        setStatus(buildStatus, "請先生成腳本。", true);
+        return;
+      }
+
+      state.script.lines = readScriptFromEditors();
+      applyTimelineEditsToScript();
+
+      btnBuild.disabled = true;
+      setStatus(buildStatus, "系統正在分析語音時長並建立時間軸...");
+
+      try {
+        const response = await fetch("/api/build-show", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ script: state.script, stageConfig: collectStageConfig() })
+        });
+        const data = await response.json();
+        if (!response.ok || !data.success) {
+          throw new Error(data.error || "展演建立失敗。");
+        }
+
+        state.show = data.show;
+        state.show.script = { ...state.script };
+        renderTimeline();
+        socket.emit("publish_show", state.show);
+        setStatus(buildStatus, "展演成果已發布到前台畫面。");
+      } catch (error) {
+        setStatus(buildStatus, error.message, true);
+      } finally {
+        btnBuild.disabled = false;
+      }
+    });
+
+    btnApplyEdits.addEventListener("click", () => {
+      if (!state.script) return;
+      state.script.lines = readScriptFromEditors();
+      markScriptAsDirty();
+      state.show = null;
+      renderTimeline();
+      renderScript();
+      setStatus(scriptStatus, "腳本修改已套用。請確認後重新產製 Cubi 主音檔。");
+    });
+
+    btnAddLine.addEventListener("click", () => {
+      if (!state.script) return;
+      state.script.lines.push(normalizeLine({
+        speaker: "Syscom Cubi",
+        text: "",
+        spokenText: "",
+        emotion: "confident",
+        visualCue: "cubi-focus"
+      }, state.script.lines.length));
+      markScriptAsDirty();
+      state.show = null;
+      renderTimeline();
+      renderScript();
+      setStatus(scriptStatus, "已新增一句空白腳本，可直接編輯內容。");
+    });
+
+    btnApplyTimeline.addEventListener("click", () => {
+      if (!state.show || !state.script) return;
+      applyTimelineEditsToScript();
+      state.show.timeline.segments = state.show.timeline.segments.map((segment) => {
+        const line = state.script.lines.find((item) => item.id === segment.id);
+        if (!line || !line.isCubiSpeaking) {
+          return segment;
+        }
+        return {
+          ...segment,
+          audioStartMs: line.audioStartMs,
+          audioEndMs: line.audioEndMs,
+          durationMs: line.durationMs
+        };
+      });
+      renderTimeline();
+      setStatus(buildStatus, "成果秒數已套用。可以直接重新發布，不需要重跑音檔。");
+    });
+
+    document.getElementById("timelineList").addEventListener("click", async (event) => {
+      const button = event.target.closest("[data-preview-line]");
+      if (!button) return;
+      await previewLineAudio(
+        button.dataset.previewLine,
+        button.dataset.previewUrl,
+        Number(button.dataset.previewStart || 0),
+        Number(button.dataset.previewEnd || 0)
+      );
+    });
+
+    document.addEventListener("click", (event) => {
+      const removeIndex = event.target?.dataset?.removeLine;
+      if (removeIndex === undefined || !state.script) {
+        return;
+      }
+
+      state.script.lines.splice(Number(removeIndex), 1);
+      state.script.lines = state.script.lines.map((line, index) => normalizeLine({
+        ...line,
+        id: `line-${index + 1}`
+      }, index));
+      markScriptAsDirty();
+      state.show = null;
+      renderTimeline();
+      renderScript();
+      setStatus(scriptStatus, "腳本段落已刪除。請重新確認腳本與語音。");
+    });
+
+    loadHealth();
+    renderScript();
+    renderTimeline();
+
+    stagePreviewVideo.addEventListener("timeupdate", () => {
+      previewCurrentTime.textContent = `目前時間：${stagePreviewVideo.currentTime.toFixed(2)}s`;
+    });
+
+    stagePreviewVideo.addEventListener("loadedmetadata", () => {
+      previewDuration.textContent = `總長：${stagePreviewVideo.duration.toFixed(2)}s`;
+    });
+  </script>
+</body>
+</html>

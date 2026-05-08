@@ -1,0 +1,9 @@
+.DS_Store
+node_modules
+.env
+ipo-ai-application-93ff65a10aaa.json
+public/audio/*.wav
+public/audio/*.json
+data/*.json
+public/media/*.mp4
+*.mp4

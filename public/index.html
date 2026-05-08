@@ -1,0 +1,545 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Cubi 展演前台</title>
+  <style>
+    :root {
+      --text: #f3f7fc;
+      --muted: rgba(243, 247, 252, 0.72);
+      --accent: #79d8ff;
+      --panel: rgba(7, 17, 31, 0.46);
+      --panel-border: rgba(121, 216, 255, 0.2);
+      --shadow: rgba(0, 0, 0, 0.36);
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      overflow: hidden;
+      background: #000;
+      color: var(--text);
+      font-family: "Noto Sans TC", "PingFang TC", sans-serif;
+    }
+
+    .stage {
+      position: relative;
+      width: 100vw;
+      height: 100vh;
+      overflow: hidden;
+      background: #000;
+    }
+
+    .video-layer {
+      position: absolute;
+      inset: 0;
+      background: #000;
+    }
+
+    .video-layer video {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      opacity: 0;
+      transition: opacity 0.18s ease;
+      background: #000;
+    }
+
+    .video-layer video.visible {
+      opacity: 1;
+    }
+
+    .vignette {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      background:
+        linear-gradient(to top, rgba(0, 0, 0, 0.6), transparent 30%),
+        linear-gradient(to bottom, rgba(0, 0, 0, 0.28), transparent 18%);
+      z-index: 2;
+    }
+
+    .hud {
+      position: absolute;
+      top: 24px;
+      left: 28px;
+      right: 28px;
+      z-index: 4;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      pointer-events: none;
+    }
+
+    .show-title {
+      max-width: min(60vw, 820px);
+      font-size: clamp(24px, 3.6vw, 44px);
+      font-weight: 800;
+      letter-spacing: 0.04em;
+      text-shadow: 0 10px 30px var(--shadow);
+    }
+
+    .status {
+      padding: 10px 16px;
+      border-radius: 999px;
+      border: 1px solid rgba(121, 216, 255, 0.24);
+      background: rgba(7, 17, 31, 0.38);
+      backdrop-filter: blur(12px);
+      color: #8ef0b0;
+      font-size: 14px;
+      letter-spacing: 0.04em;
+      text-shadow: 0 10px 30px var(--shadow);
+    }
+
+    .dialogue-wrap {
+      position: absolute;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      z-index: 4;
+      padding: 28px;
+      display: flex;
+      justify-content: center;
+      pointer-events: none;
+    }
+
+    .dialogue {
+      width: min(1280px, calc(100vw - 56px));
+      min-height: 180px;
+      padding: 24px 28px 26px;
+      border-radius: 28px;
+      background: var(--panel);
+      border: 1px solid var(--panel-border);
+      backdrop-filter: blur(18px);
+      box-shadow: 0 24px 60px var(--shadow);
+    }
+
+    .speaker {
+      font-size: 14px;
+      letter-spacing: 0.16em;
+      color: var(--accent);
+      margin-bottom: 10px;
+    }
+
+    .text {
+      font-size: clamp(28px, 3vw, 46px);
+      line-height: 1.45;
+      font-weight: 700;
+      text-shadow: 0 10px 30px rgba(0, 0, 0, 0.3);
+    }
+
+    .queue {
+      margin-top: 16px;
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .queue-item {
+      padding: 8px 12px;
+      border-radius: 999px;
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      background: rgba(255, 255, 255, 0.06);
+      color: var(--muted);
+      font-size: 13px;
+      line-height: 1.4;
+    }
+
+    .queue-item.active {
+      border-color: rgba(121, 216, 255, 0.32);
+      background: rgba(121, 216, 255, 0.14);
+      color: var(--text);
+    }
+
+    .overlay {
+      position: absolute;
+      inset: 0;
+      z-index: 6;
+      display: grid;
+      place-items: center;
+      background: rgba(0, 0, 0, 0.45);
+      backdrop-filter: blur(8px);
+      transition: opacity 0.24s ease, visibility 0.24s ease;
+    }
+
+    .overlay.hidden {
+      opacity: 0;
+      visibility: hidden;
+    }
+
+    .overlay-card {
+      width: min(560px, calc(100vw - 40px));
+      padding: 28px;
+      border-radius: 28px;
+      background: rgba(7, 17, 31, 0.9);
+      border: 1px solid rgba(121, 216, 255, 0.22);
+      box-shadow: 0 28px 80px rgba(0, 0, 0, 0.36);
+      text-align: center;
+    }
+
+    .overlay-card h2 {
+      margin: 0 0 12px;
+      font-size: 30px;
+    }
+
+    .overlay-card p {
+      margin: 0 0 16px;
+      line-height: 1.7;
+      color: var(--muted);
+    }
+
+    .overlay-card button {
+      border: 0;
+      border-radius: 999px;
+      padding: 14px 22px;
+      font: inherit;
+      font-weight: 800;
+      cursor: pointer;
+      background: linear-gradient(135deg, #79d8ff, #5ea6ff);
+      color: #04101a;
+    }
+
+    @media (max-width: 768px) {
+      .hud {
+        top: 18px;
+        left: 18px;
+        right: 18px;
+        align-items: flex-start;
+        flex-direction: column;
+        gap: 10px;
+      }
+
+      .dialogue-wrap {
+        padding: 16px;
+      }
+
+      .dialogue {
+        width: calc(100vw - 32px);
+        min-height: 160px;
+        padding: 18px 18px 20px;
+      }
+
+      .queue {
+        display: none;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="stage">
+    <div class="video-layer">
+      <video id="idleVideo" preload="auto" playsinline muted loop></video>
+      <video id="speakingVideo" preload="auto" playsinline muted loop></video>
+    </div>
+
+    <div class="vignette"></div>
+
+    <div class="hud">
+      <div class="show-title" id="stageTitle">等待展演內容</div>
+      <div class="status" id="stageStatus">待命中</div>
+    </div>
+
+    <div class="dialogue-wrap">
+      <div class="dialogue">
+        <div class="speaker" id="subtitleSpeaker">STANDBY</div>
+        <div class="text" id="subtitleText">控制台發布完成後，這裡會自動開始播放整段展演。</div>
+        <div class="queue" id="queueList"></div>
+      </div>
+    </div>
+
+    <div class="overlay" id="startOverlay">
+      <div class="overlay-card">
+        <h2>展演前台準備完成</h2>
+        <p>點一下啟動前台，讓瀏覽器允許播放音訊。之後只要控制台發布新內容，這一頁就會自動同步並播放。</p>
+        <p>這個版本會由 Syscom Cubi 自己連續完成整段介紹或回答，不再等待主持人 cue 點。</p>
+        <button id="startBtn">啟動前台播放</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="/socket.io/socket.io.js"></script>
+  <script>
+    const socket = io();
+    const state = {
+      show: null,
+      currentIndex: -1,
+      started: false,
+      playing: false,
+      currentAudio: null,
+      currentStopTimer: null,
+      autoAdvanceTimer: null
+    };
+
+    const idleVideo = document.getElementById("idleVideo");
+    const speakingVideo = document.getElementById("speakingVideo");
+    const subtitleSpeaker = document.getElementById("subtitleSpeaker");
+    const subtitleText = document.getElementById("subtitleText");
+    const stageTitle = document.getElementById("stageTitle");
+    const stageStatus = document.getElementById("stageStatus");
+    const queueList = document.getElementById("queueList");
+    const startOverlay = document.getElementById("startOverlay");
+    const startBtn = document.getElementById("startBtn");
+
+    function getStageConfig() {
+      return state.show?.stageConfig || {
+        singleVideo: {
+          src: "/media/cubi-master.mp4",
+          idleStart: 47,
+          idleEnd: 61,
+          speakingStart: 62,
+          speakingEnd: 78
+        }
+      };
+    }
+
+    function ensureVideoSources() {
+      const config = getStageConfig();
+      idleVideo.src = config.singleVideo.src;
+      speakingVideo.src = config.singleVideo.src;
+    }
+
+    function setCubiVideo(mode) {
+      const config = getStageConfig();
+      const idleMode = mode !== "speaking";
+
+      idleVideo.classList.toggle("visible", idleMode);
+      speakingVideo.classList.toggle("visible", !idleMode);
+
+      if (!state.started) {
+        return;
+      }
+
+      if (idleMode) {
+        speakingVideo.pause();
+        idleVideo.currentTime = config.singleVideo.idleStart;
+        idleVideo.play().catch(() => {});
+      } else {
+        idleVideo.pause();
+        speakingVideo.currentTime = config.singleVideo.speakingStart;
+        speakingVideo.play().catch(() => {});
+      }
+    }
+
+    function attachSingleVideoLoopers() {
+      const syncLoop = () => {
+        const config = getStageConfig();
+        if (idleVideo.classList.contains("visible") && idleVideo.currentTime >= config.singleVideo.idleEnd) {
+          idleVideo.currentTime = config.singleVideo.idleStart;
+        }
+
+        if (speakingVideo.classList.contains("visible") && speakingVideo.currentTime >= config.singleVideo.speakingEnd) {
+          speakingVideo.currentTime = config.singleVideo.speakingStart;
+        }
+      };
+
+      idleVideo.addEventListener("timeupdate", syncLoop);
+      speakingVideo.addEventListener("timeupdate", syncLoop);
+    }
+
+    function renderQueue() {
+      queueList.innerHTML = "";
+      const segments = state.show?.timeline?.segments || [];
+
+      if (segments.length === 0) {
+        const empty = document.createElement("div");
+        empty.className = "queue-item";
+        empty.textContent = "等待控制台發布新展演。";
+        queueList.appendChild(empty);
+        return;
+      }
+
+      segments.forEach((segment, index) => {
+        const item = document.createElement("div");
+        item.className = "queue-item" + (index === state.currentIndex ? " active" : "");
+        item.textContent = `${segment.speaker}｜段落 ${index + 1}`;
+        queueList.appendChild(item);
+      });
+    }
+
+    function updateStageMeta() {
+      if (!state.show) {
+        stageTitle.textContent = "等待展演內容";
+        stageStatus.textContent = "待命中";
+        subtitleSpeaker.textContent = "STANDBY";
+        subtitleText.textContent = "控制台發布完成後，這裡會自動開始播放整段展演。";
+        return;
+      }
+
+      stageTitle.textContent = state.show.title;
+      stageStatus.textContent = state.playing ? "Cubi 播放中" : "已載入，按空白鍵開始";
+    }
+
+    function stopCurrentAudio() {
+      if (state.currentAudio) {
+        state.currentAudio.pause();
+        state.currentAudio.currentTime = 0;
+        state.currentAudio = null;
+      }
+      if (state.currentStopTimer) {
+        clearInterval(state.currentStopTimer);
+        state.currentStopTimer = null;
+      }
+      if (state.autoAdvanceTimer) {
+        clearTimeout(state.autoAdvanceTimer);
+        state.autoAdvanceTimer = null;
+      }
+    }
+
+    async function playAudioRange(url, startMs, endMs, onDone) {
+      const audio = new Audio(url);
+      audio.preload = "auto";
+      state.currentAudio = audio;
+      const stopAtMs = Math.max(startMs + 120, endMs - 10);
+
+      const startPlayback = async () => {
+        audio.currentTime = startMs / 1000;
+        state.currentStopTimer = setInterval(() => {
+          if (audio.currentTime * 1000 >= stopAtMs) {
+            clearInterval(state.currentStopTimer);
+            state.currentStopTimer = null;
+            audio.pause();
+            onDone();
+          }
+        }, 30);
+        await audio.play();
+      };
+
+      if (audio.readyState >= 1) {
+        await startPlayback();
+        return;
+      }
+
+      audio.addEventListener("loadedmetadata", () => {
+        startPlayback().catch((error) => {
+          console.error("Audio range playback failed:", error);
+        });
+      }, { once: true });
+    }
+
+    async function playSegment(index) {
+      const segments = state.show?.timeline?.segments || [];
+      if (!state.started || index >= segments.length) {
+        state.playing = false;
+        state.currentIndex = -1;
+        stageStatus.textContent = state.show ? "播放完成" : "待命中";
+        setCubiVideo("idle");
+        renderQueue();
+        return;
+      }
+
+      state.playing = true;
+      state.currentIndex = index;
+
+      const segment = segments[index];
+      const subtitle = segment.subtitleText || segment.spokenText || segment.text;
+
+      subtitleSpeaker.textContent = segment.speaker;
+      subtitleText.textContent = subtitle;
+      renderQueue();
+
+      setCubiVideo("speaking");
+      stageStatus.textContent = "Syscom Cubi 介紹中";
+
+      try {
+        await playAudioRange(segment.audioUrl, segment.audioStartMs, segment.audioEndMs, () => {
+          state.playing = false;
+          setCubiVideo("idle");
+          stageStatus.textContent = "Syscom Cubi 正在切換下一段";
+          state.autoAdvanceTimer = setTimeout(() => {
+            state.autoAdvanceTimer = null;
+            playSegment(index + 1);
+          }, 450);
+        });
+      } catch (error) {
+        console.error("Audio playback failed:", error);
+        state.playing = false;
+        stageStatus.textContent = "音訊播放失敗";
+        setCubiVideo("idle");
+      }
+    }
+
+    async function startPlayback(show) {
+      stopCurrentAudio();
+      state.show = show;
+      ensureVideoSources();
+      state.currentIndex = -1;
+      state.playing = false;
+      updateStageMeta();
+      renderQueue();
+      if (state.started) {
+        await playSegment(0);
+      }
+    }
+
+    async function loadLatestShow() {
+      try {
+        const response = await fetch("/api/show/latest");
+        const data = await response.json();
+        if (response.ok && data.success) {
+          state.show = data.show;
+          ensureVideoSources();
+          updateStageMeta();
+          renderQueue();
+        }
+      } catch (error) {
+        console.error("Unable to load latest show:", error);
+      }
+    }
+
+    startBtn.addEventListener("click", async () => {
+      state.started = true;
+      startOverlay.classList.add("hidden");
+      ensureVideoSources();
+      setCubiVideo("idle");
+      idleVideo.play().catch(() => {});
+      updateStageMeta();
+      if (state.show) await startPlayback(state.show);
+    });
+
+    socket.on("show_published", async (show) => {
+      await startPlayback(show);
+    });
+
+    socket.on("show_error", (payload) => {
+      stageStatus.textContent = payload?.message || "同步失敗";
+    });
+
+    async function continueShow() {
+      if (!state.started || !state.show || state.playing || state.autoAdvanceTimer) {
+        return;
+      }
+
+      const nextIndex = state.currentIndex < 0
+        ? 0
+        : state.currentIndex >= (state.show.timeline.segments.length - 1)
+          ? 0
+          : state.currentIndex + 1;
+      await playSegment(nextIndex);
+    }
+
+    window.addEventListener("keydown", (event) => {
+      if (event.code !== "Space") {
+        return;
+      }
+      event.preventDefault();
+      continueShow();
+    });
+
+    window.addEventListener("click", () => {
+      continueShow();
+    });
+
+    attachSingleVideoLoopers();
+    loadLatestShow();
+    updateStageMeta();
+    renderQueue();
+    ensureVideoSources();
+    setCubiVideo("idle");
+  </script>
+</body>
+</html>
